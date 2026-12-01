@@ -51,7 +51,12 @@ export default function StudentForm() {
             navigate('/');
         } catch (err) {
             console.error(err);
-            setError('Не удалось добавить студента.');
+
+            if (err.response?.status === 409) {
+                setError('Студент с таким ИСУ ID уже существует.');
+            } else {
+                setError('Не удалось добавить студента.');
+            }
         } finally {
             setIsSubmitting(false);
         }
