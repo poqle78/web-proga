@@ -2,29 +2,33 @@ import axios from "axios";
 
 export const instance = axios.create({
   withCredentials: true,
-  baseURL: "http://localhost:80/api/v1"
+  baseURL: import.meta.env.VITE_API_URL || "/api"
 });
 
 
 instance.interceptors.response.use(
-  (config) => {
-    return config;
+  (response) => {
+    return response;
   },
   async (error) => {
-   const originalRequest = {...error.config};
-   originalRequest._isRetry = true; 
-    if (
+    const originalRequest = error.config;
+   if (
+      error.response &&
       error.response.status === 401 && 
-      error.config &&
-      !error.config._isRetry
+      originalRequest &&
+      !originalRequest._isRetry
     ) {
+      originalRequest._isRetry = true;
       try {
-        const resp = await instance.get("/refresh");
+        await instance.post("/auth/refresh");
         return instance.request(originalRequest);
-      } catch (error) {
-        console.log("AUTH ERROR");
+      } catch (refreshError) {
+        console.error("AUTH ERROR: Не удалось обновить токен", refreshError);
+        window.location.href = "/login";
+        return Promise.reject(refreshError);
       }
     }
-    throw error;
+    
+    return Promise.reject(error);
   }
 );

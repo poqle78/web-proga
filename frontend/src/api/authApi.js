@@ -10,7 +10,7 @@ const AuthService = {
     },
 
     refreshToken() {
-        return instance.get("/auth/refresh");
+        return instance.post("/auth/refresh");
     },
 
     logout() {

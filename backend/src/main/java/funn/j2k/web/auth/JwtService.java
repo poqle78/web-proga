@@ -81,25 +81,22 @@ public class JwtService {
 
     private JwtPayload parse(String token, String expectedType) {
         try {
-            Claims claims = parser
-                    .parseSignedClaims(token)
-                    .getPayload();
+            Claims claims = parser.parseSignedClaims(token).getPayload();
 
             String type = claims.get("type", String.class);
             if (!expectedType.equals(type)) {
                 throw new AuthenticationException("Invalid token type");
             }
 
+            String username = claims.getSubject();
+
             Set<String> roles = new HashSet<>();
-            if (claims.get("roles") instanceof Collection<?> raw) {
+            Object rolesClaim = claims.get("roles");
+            if (rolesClaim instanceof Collection<?> raw) {
                 raw.forEach(r -> roles.add(String.valueOf(r)));
             }
 
-            return new JwtPayload(
-                    claims.get("userId", Long.class),
-                    roles,
-                    type
-            );
+            return new JwtPayload(username, roles, type);
         } catch (JwtException | IllegalArgumentException ex) {
             throw new AuthenticationException("Invalid or expired token");
         }
