@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080', // Адрес вашего Jakarta EE
+        target: 'http://backend:9080',
         changeOrigin: true,
       }
     }
