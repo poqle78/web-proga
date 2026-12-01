@@ -51,8 +51,9 @@ export default function StudentsPage() {
 
   const getAllStudent = useStudentsStore((s) => s.fetchAll);
   const deleteStudent = useStudentsStore((s) => s.remove);
+  const studentsStore = useStudentsStore((s) => s.students);
 
-  useEffect(() => {
+  useEffect(async () => {
     let active = true;
 
     const params = {
@@ -70,11 +71,11 @@ export default function StudentsPage() {
     setLoading(true);
     setError('');
 
-    getAllStudent(params)
-        .then((response) => {
+    await getAllStudent(params)
+        .then(() => {
           if (!active) return;
-          setStudents(response.items ?? []);
-          setHasNext(Boolean(response.hasNext));
+          setStudents(studentsStore.items ?? []);
+          setHasNext(Boolean(studentsStore.hasNext));
         })
         .catch((e) => {
           if (!active) return;
