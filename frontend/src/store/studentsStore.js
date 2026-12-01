@@ -1,25 +1,47 @@
 import { create } from 'zustand';
 import StudentsService from '../api/studentsApi';
 
-const useStudentsStore = create((set, get) => ({
+const EMPTY_LIST = {
     students: [],
+    page: 0,
+    size: 0,
+    totalElements: 0,
+    totalPages: 0,
+    hasNext: false,
+};
+
+let fetchAllSeq = 0;
+
+const useStudentsStore = create((set, get) => ({
+    ...EMPTY_LIST,
     student: null,
     isLoading: false,
     error: null,
 
     clearError: () => set({ error: null }),
-    reset: () => set({ students: [], student: null, error: null }),
+    reset: () => set({ ...EMPTY_LIST, student: null, error: null }),
 
     fetchAll: async (filters) => {
+        const seq = ++fetchAllSeq;
         set({ isLoading: true, error: null });
         try {
-            const students = await StudentsService.getAll(filters);
-            set({ students });
+            const data = await StudentsService.getAll(filters);
+            if (seq === fetchAllSeq) {
+                set({
+                    students: data.items ?? [],
+                    page: data.page ?? 0,
+                    size: data.size ?? 0,
+                    totalElements: data.totalElements ?? 0,
+                    totalPages: data.totalPages ?? 0,
+                    hasNext: Boolean(data.hasNext),
+                });
+            }
+            return data;
         } catch (err) {
-            set({ error: err });
+            if (seq === fetchAllSeq) set({ error: err });
             throw err;
         } finally {
-            set({ isLoading: false });
+            if (seq === fetchAllSeq) set({ isLoading: false });
         }
     },
 
@@ -40,7 +62,6 @@ const useStudentsStore = create((set, get) => ({
         set({ error: null });
         try {
             const created = await StudentsService.add(student);
-            set({ students: [...get().students, created] });
             return created;
         } catch (err) {
             set({ error: err });

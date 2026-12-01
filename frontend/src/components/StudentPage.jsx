@@ -43,17 +43,20 @@ export default function StudentsPage() {
   const [appliedFilters, setAppliedFilters] = useState({});
   const [page, setPage] = useState(0);
   const [sorting, setSorting] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [hasNext, setHasNext] = useState(false);
+  
+  // Берем данные напрямую из стора, локальные useState для них больше не нужны
+  const students = useStudentsStore((s) => s.students);
+  const hasNext = useStudentsStore((s) => s.hasNext);
+  
   const [reloadId, setReloadId] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const getAllStudent = useStudentsStore((s) => s.fetchAll);
   const deleteStudent = useStudentsStore((s) => s.remove);
-  const studentsStore = useStudentsStore((s) => s.students);
 
-  useEffect(async () => {
+  // Убрали async, так как useEffect не должен возвращать Promise
+  useEffect(() => {
     let active = true;
 
     const params = {
@@ -71,20 +74,15 @@ export default function StudentsPage() {
     setLoading(true);
     setError('');
 
-    await getAllStudent(params)
-        .then(() => {
-          if (!active) return;
-          setStudents(studentsStore.items ?? []);
-          setHasNext(Boolean(studentsStore.hasNext));
-        })
-        .catch((e) => {
-          if (!active) return;
-          console.error('Ошибка загрузки студентов:', e);
-          setError(e?.message || 'Не удалось загрузить студентов. Попробуйте позже.');
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+    getAllStudent(params)
+      .catch((e) => {
+        if (!active) return;
+        console.error('Ошибка загрузки студентов:', e);
+        setError(e?.message || 'Не удалось загрузить студентов. Попробуйте позже.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
@@ -110,72 +108,72 @@ export default function StudentsPage() {
   };
 
   const handleDelete = useCallback(
-      async (isu) => {
-        const ok = window.confirm('Вы уверены, что хотите удалить этого студента?');
-        if (!ok) return;
+    async (isu) => {
+      const ok = window.confirm('Вы уверены, что хотите удалить этого студента?');
+      if (!ok) return;
 
-        try {
-          await deleteStudent(isu);
-          setReloadId((n) => n + 1);
-        } catch (e) {
-          console.error('Ошибка удаления студента:', e);
-          setError(e?.message || 'Не удалось удалить студента.');
-        }
-      },
-      [deleteStudent],
+      try {
+        await deleteStudent(isu);
+        setReloadId((n) => n + 1);
+      } catch (e) {
+        console.error('Ошибка удаления студента:', e);
+        setError(e?.message || 'Не удалось удалить студента.');
+      }
+    },
+    [deleteStudent],
   );
 
   return (
-      <>
-        <div className="page-head">
-          <h1>Студенты</h1>
-          <button type="button" onClick={() => navigate('/students/new')}>
-            + Добавить студента
-          </button>
-        </div>
+    <>
+      <div className="page-head">
+        <h1>Студенты</h1>
+        <button type="button" onClick={() => navigate('/students/new')}>
+          + Добавить студента
+        </button>
+      </div>
 
-        <StudentFilters
-            value={draftFilters}
-            onChange={(patch) => setDraftFilters((prev) => ({ ...prev, ...patch }))}
-            onApply={handleApplyFilters}
-            onReset={handleResetFilters}
+      <StudentFilters
+        value={draftFilters}
+        onChange={(patch) => setDraftFilters((prev) => ({ ...prev, ...patch }))}
+        onApply={handleApplyFilters}
+        onReset={handleResetFilters}
+      />
+
+      {error && <p className="error">{error}</p>}
+
+      <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
+        <StudentsTable
+          students={students}
+          sorting={sorting}
+          onSortingChange={handleSortingChange}
+          onDelete={handleDelete}
         />
+        {!loading && !error && students.length === 0 && (
+          <div className="empty">Ничего не найдено</div>
+        )}
+      </div>
 
-        {error && <p className="error">{error}</p>}
+      {loading && <p className="muted">Загрузка…</p>}
 
-        <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
-          <StudentsTable
-              students={students}
-              sorting={sorting}
-              onSortingChange={handleSortingChange}
-              onDelete={handleDelete}
-          />
-          {!loading && !error && students.length === 0 && (
-              <div className="empty">Ничего не найдено</div>
-          )}
-        </div>
-
-        {loading && <p className="muted">Загрузка…</p>}
-
-        <div className="pager">
-          <button
-              type="button"
-              className="btn-secondary"
-              disabled={loading || page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            ← Назад
-          </button>
-          <span className="muted">Страница {page + 1}</span>
-          <button
-              type="button"
-              className="btn-secondary"
-              disabled={loading || !hasNext}
-              onClick={() => setPage((p) => p + 1)}
-          >
-            Вперёд →
-          </button>
-        </div>
-      </>
+      <div className="pager">
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={loading || page === 0}
+          onClick={() => setPage((p) => Math.max(0, p - 1))}
+        >
+          ← Назад
+        </button>
+        <span className="muted">Страница {page + 1}</span>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={loading || !hasNext}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          Вперёд →
+        </button>
+      </div>
+    </>
   );
 }

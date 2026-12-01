@@ -20,7 +20,11 @@ instance.interceptors.response.use(
     ) {
       originalRequest._isRetry = true;
       try {
-        await instance.post("/auth/refresh");
+        const response = await instance.post("/auth/refresh");
+        
+        if (response.status === 401) {
+          throw new Error("Не удалось обновить токен"); 
+        }
         return instance.request(originalRequest);
       } catch (refreshError) {
         console.error("AUTH ERROR: Не удалось обновить токен", refreshError);
