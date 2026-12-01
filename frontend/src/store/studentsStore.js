@@ -48,7 +48,7 @@ const useStudentsStore = create((set, get) => ({
     fetchOne: async (isu) => {
         set({ isLoading: true, error: null });
         try {
-            const student = await StudentsService.getByIsu(isu);
+            const student = await StudentsService.get(isu);
             set({ student });
         } catch (err) {
             set({ error: err });
@@ -72,7 +72,7 @@ const useStudentsStore = create((set, get) => ({
     update: async (isu, student) => {
         set({ error: null });
         try {
-            const updated = await StudentsService.update(isu, student);
+            const updated = await StudentsService.put(isu, student);
             set({
                 students: get().students.map(s => s.isu === isu ? updated : s),
                 student: get().student?.isu === isu ? updated : get().student,
