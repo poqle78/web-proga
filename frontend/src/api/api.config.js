@@ -19,7 +19,7 @@ instance.interceptors.response.use(
       !error.config._isRetry
     ) {
       try {
-        const resp = await instance.get("/api/refresh");
+        const resp = await instance.get("/refresh");
         return instance.request(originalRequest);
       } catch (error) {
         console.log("AUTH ERROR");

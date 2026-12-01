@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import AuthService from "./api.auth.js";
+import AuthService from "../api/authApi.js";
 
 const useAuthStore = create((set) => ({
   isAuth: false,

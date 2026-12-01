@@ -2,7 +2,7 @@ import { instance } from "./api.config.js";
 
 const AuthService = {
     register(username, email, password) {
-        return instance.post("/auth//register", {username, email, password})
+        return instance.post("/auth/register", {username, email, password})
     },
 
     login(login, password) {
@@ -10,11 +10,11 @@ const AuthService = {
     },
 
     refreshToken() {
-        return instance.get("/auth//refresh");
+        return instance.get("/auth/refresh");
     },
 
     logout() {
-        return instance.post("/auth//logout")
+        return instance.post("/auth/logout")
     }
 };
 

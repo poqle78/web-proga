@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { deleteStudent, getAllStudent } from '../../js/db';
+import useStudentsStore from '../store/studentsStore.js';
 import { StudentFilters } from './StudentFilters';
-import { StudentsTable } from './StudentsTable';
+import { StudentsTable } from './StudentTable';
 
 const PAGE_SIZE = 15;
 
@@ -35,16 +35,18 @@ function buildFilters(draft) {
   return filters;
 }
 
-export function StudentsPage() {
-  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS); // то, что в инпутах
-  const [appliedFilters, setAppliedFilters] = useState({});        // то, что ушло в запрос
+export default function StudentsPage() {
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState({});
   const [page, setPage] = useState(0);
-  const [sorting, setSorting] = useState([]);                      // SortingState TanStack
+  const [sorting, setSorting] = useState([]);
   const [students, setStudents] = useState([]);
   const [hasNext, setHasNext] = useState(false);
-  const [reloadId, setReloadId] = useState(0); // принудительная перезагрузка (после удаления и т.п.)
+  const [reloadId, setReloadId] = useState(0);
 
-  // Аналог loadStudents(): запрос при любом изменении фильтров/страницы/сортировки
+  const getAllStudent = useStudentsStore((s) => s.fetchAll);
+  const deleteStudent = useStudentsStore((s) => s.remove);
+
   useEffect(() => {
     let active = true;
 
@@ -62,7 +64,7 @@ export function StudentsPage() {
 
     getAllStudent(params)
       .then((response) => {
-        if (!active) return; // игнорируем устаревший ответ
+        if (!active) return;
         setStudents(response.items ?? []);
         setHasNext(Boolean(response.hasNext));
       })
@@ -73,8 +75,6 @@ export function StudentsPage() {
     };
   }, [appliedFilters, page, sorting, reloadId]);
 
-  // Аналог changeSort(): сбрасываем страницу при смене сортировки.
-  // При manualSorting авто-сброс страницы не работает, делаем его сами.
   const handleSortingChange = useCallback((updater) => {
     setSorting((old) => (typeof updater === 'function' ? updater(old) : updater));
     setPage(0);
@@ -99,7 +99,7 @@ export function StudentsPage() {
 
     try {
       await deleteStudent(isu);
-      setReloadId((n) => n + 1); // перезагружаем страницу, чтобы пагинация осталась корректной
+      setReloadId((n) => n + 1);
     } catch (error) {
       console.error('Ошибка удаления студента:', error);
     }

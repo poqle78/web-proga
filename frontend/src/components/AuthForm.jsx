@@ -1,4 +1,4 @@
-import useAuthStore from '../store.js';
+import useAuthStore from '../store/authStore.js';
 import { useState } from "react";
 
 export default function AuthForm() {
