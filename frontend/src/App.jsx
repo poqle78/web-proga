@@ -16,6 +16,8 @@ export default function MyApp() {
                 <Route path="/login" element={<AuthForm />} />
                 <Route path="/" element={<StudentsPage />} />
                 <Route path="/students/new" element={<StudentForm />} />
+                <Route path="/students/:isu/edit" element={<StudentForm />} />
+                <Route path="/students/:isu" element={<StudentForm />} />
             </Routes>
         </BrowserRouter>
     );
