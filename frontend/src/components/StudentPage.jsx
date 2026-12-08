@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useStudentsStore from '../store/studentsStore.js';
 import { StudentFilters } from './StudentFilters';
 import { StudentsTable } from './StudentTable';
+import { BehaviorSubject, combineLatest, interval, merge } from 'rxjs';
+import { debounceTime, distinctUntilChanged, switchMap, map, startWith } from 'rxjs/operators';
 
 const PAGE_SIZE = 15;
+const POLLING_INTERVAL_MS = 10000;
 
 const EMPTY_FILTERS = {
   name: '',
@@ -19,7 +22,6 @@ const EMPTY_FILTERS = {
 
 function buildFilters(draft) {
   const filters = {};
-
   const name = draft.name.trim();
   const group = draft.group.trim();
   const notes = draft.notes.trim();
@@ -36,76 +38,105 @@ function buildFilters(draft) {
   return filters;
 }
 
+function isEqual(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export default function StudentsPage() {
   const navigate = useNavigate();
 
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState({});
   const [page, setPage] = useState(0);
   const [sorting, setSorting] = useState([]);
   
-  // Берем данные напрямую из стора, локальные useState для них больше не нужны
   const students = useStudentsStore((s) => s.students);
   const hasNext = useStudentsStore((s) => s.hasNext);
+  const loading = useStudentsStore((s) => s.isLoading);
+  const error = useStudentsStore((s) => s.error);
   
-  const [reloadId, setReloadId] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const getAllStudent = useStudentsStore((s) => s.fetchAll);
+  const fetchAll = useStudentsStore((s) => s.fetchAll);
   const deleteStudent = useStudentsStore((s) => s.remove);
+  const clearError = useStudentsStore((s) => s.clearError);
 
-  // Убрали async, так как useEffect не должен возвращать Promise
+  const filtersSubject = useRef(new BehaviorSubject({})).current;
+  const pageSubject = useRef(new BehaviorSubject(0)).current;
+  const sortingSubject = useRef(new BehaviorSubject([])).current;
+  const reloadSubject = useRef(new BehaviorSubject(0)).current;
+
   useEffect(() => {
-    let active = true;
-
-    const params = {
-      ...appliedFilters,
-      page,
-      size: PAGE_SIZE,
-    };
-
-    const [sort] = sorting;
-    if (sort) {
-      params.sortBy = sort.id;
-      params.sortDirection = sort.desc ? 'desc' : 'asc';
-    }
-
-    setLoading(true);
-    setError('');
-
-    getAllStudent(params)
-      .catch((e) => {
-        if (!active) return;
-        console.error('Ошибка загрузки студентов:', e);
-        setError(e?.message || 'Не удалось загрузить студентов. Попробуйте позже.');
+    const params$ = combineLatest([filtersSubject, pageSubject, sortingSubject]).pipe(
+      debounceTime(300),
+      distinctUntilChanged((prev, curr) => isEqual(prev, curr)),
+      map(([filters, currentPage, currentSorting]) => {
+        const requestParams = { ...filters, page: currentPage, size: PAGE_SIZE };
+        const [sort] = currentSorting;
+        if (sort) {
+          requestParams.sortBy = sort.id;
+          requestParams.sortDirection = sort.desc ? 'desc' : 'asc';
+        }
+        return requestParams;
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    );
 
-    return () => {
-      active = false;
-    };
-  }, [appliedFilters, page, sorting, reloadId, getAllStudent]);
+    const updateTrigger$ = merge(
+      reloadSubject,
+      interval(POLLING_INTERVAL_MS)
+    ).pipe(startWith(0));
+
+    const request$ = combineLatest([params$, updateTrigger$]).pipe(
+      map(([requestParams]) => requestParams),
+      switchMap((requestParams) => {
+        clearError();
+        return fetchAll(requestParams).catch((e) => {
+          if (e.response.status === 400) {
+            return null;
+          }
+          console.error('Ошибка загрузки студентов:', e);
+        });
+      })
+    );
+
+    const subscription = request$.subscribe();
+    return () => subscription.unsubscribe();
+  }, [filtersSubject, pageSubject, sortingSubject, reloadSubject, fetchAll, clearError]);
+
+
+  const handleFilterChange = useCallback((patch) => {
+    setDraftFilters((prev) => {
+      const nextDraft = { ...prev, ...patch };
+      filtersSubject.next(buildFilters(nextDraft));
+      pageSubject.next(0);
+      setPage(0); 
+      return nextDraft;
+    });
+  }, [filtersSubject, pageSubject]);
 
   const handleSortingChange = useCallback((updater) => {
-    setSorting((old) => (typeof updater === 'function' ? updater(old) : updater));
-    setPage(0);
-  }, []);
+    setSorting((old) => {
+      const newSorting = typeof updater === 'function' ? updater(old) : updater;
+      sortingSubject.next(newSorting);
+      pageSubject.next(0);
+      setPage(0);
+      return newSorting;
+    });
+  }, [sortingSubject, pageSubject]);
 
-  const handleApplyFilters = () => {
-    setAppliedFilters(buildFilters(draftFilters));
+  const handleApplyFilters = useCallback(() => {
+    pageSubject.next(0);
     setPage(0);
-    setReloadId((n) => n + 1);
-  };
+  }, [pageSubject]);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setDraftFilters(EMPTY_FILTERS);
-    setAppliedFilters({});
+    filtersSubject.next({});
+    pageSubject.next(0);
     setPage(0);
-    setReloadId((n) => n + 1);
-  };
+  }, [filtersSubject, pageSubject]);
+
+  const handlePageChange = useCallback((newPage) => {
+    setPage(newPage);
+    pageSubject.next(newPage);
+  }, [pageSubject]);
 
   const handleDelete = useCallback(
     async (isu) => {
@@ -114,13 +145,12 @@ export default function StudentsPage() {
 
       try {
         await deleteStudent(isu);
-        setReloadId((n) => n + 1);
+        reloadSubject.next(reloadSubject.value + 1);
       } catch (e) {
         console.error('Ошибка удаления студента:', e);
-        setError(e?.message || 'Не удалось удалить студента.');
       }
     },
-    [deleteStudent],
+    [deleteStudent, reloadSubject],
   );
 
   return (
@@ -134,12 +164,19 @@ export default function StudentsPage() {
 
       <StudentFilters
         value={draftFilters}
-        onChange={(patch) => setDraftFilters((prev) => ({ ...prev, ...patch }))}
+        onChange={handleFilterChange}
         onApply={handleApplyFilters}
         onReset={handleResetFilters}
       />
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error">
+          {error.message || 'Произошла ошибка'}
+          <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
+            Закрыть
+          </button>
+        </p>
+      )}
 
       <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
         <StudentsTable
@@ -160,7 +197,7 @@ export default function StudentsPage() {
           type="button"
           className="btn-secondary"
           disabled={loading || page === 0}
-          onClick={() => setPage((p) => Math.max(0, p - 1))}
+          onClick={() => handlePageChange(Math.max(0, page - 1))}
         >
           ← Назад
         </button>
@@ -169,7 +206,7 @@ export default function StudentsPage() {
           type="button"
           className="btn-secondary"
           disabled={loading || !hasNext}
-          onClick={() => setPage((p) => p + 1)}
+          onClick={() => handlePageChange(page + 1)}
         >
           Вперёд →
         </button>
