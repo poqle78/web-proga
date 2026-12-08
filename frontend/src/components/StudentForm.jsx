@@ -172,7 +172,7 @@ export default function StudentForm() {
                         </button>
                     )}
 
-                    <button type="button" className="btn-secondary" onClick={() => navigate(-1)}
+                    <button type="button" className="btn-secondary" onClick={() => navigate('/')}
                             disabled={isSubmitting}>
                         Назад
                     </button>

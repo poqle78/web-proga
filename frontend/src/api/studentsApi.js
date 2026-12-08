@@ -2,7 +2,7 @@ import {instance} from "./api.config.js";
 
 const StudentsService = {
     getAll(filters, signal) {
-        return instance.get("/students", {params: filters, signal}).then(response => response.data);
+        return instance.query("/students", {...filters, signal}).then(response => response.data);
     },
 
     add(student) {

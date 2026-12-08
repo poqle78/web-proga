@@ -60,3 +60,7 @@ td .btn-sm + .btn-sm { margin-left: 6px; }
 .muted { color: var(--muted); }
 .error { color: #f87171; }
 .empty { padding: 32px; text-align: center; color: var(--muted); }
+
+textarea[name=notes] {
+  resize: none;
+}
