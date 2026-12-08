@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useStudentsStore from '../store/studentsStore.js';
+import useAuthStore from '../store/authStore';
 import { StudentFilters } from './StudentFilters';
 import { StudentsTable } from './StudentTable';
 import { BehaviorSubject, combineLatest, interval, merge } from 'rxjs';
@@ -48,15 +49,18 @@ export default function StudentsPage() {
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
   const [sorting, setSorting] = useState([]);
-  
+
   const students = useStudentsStore((s) => s.students);
   const hasNext = useStudentsStore((s) => s.hasNext);
   const loading = useStudentsStore((s) => s.isLoading);
   const error = useStudentsStore((s) => s.error);
-  
+
   const fetchAll = useStudentsStore((s) => s.fetchAll);
   const deleteStudent = useStudentsStore((s) => s.remove);
   const clearError = useStudentsStore((s) => s.clearError);
+
+  const logout = useAuthStore((s) => s.logout);
+  const isAuthInProgress = useAuthStore((s) => s.isAuthInProgress);
 
   const filtersSubject = useRef(new BehaviorSubject({})).current;
   const pageSubject = useRef(new BehaviorSubject(0)).current;
@@ -65,48 +69,47 @@ export default function StudentsPage() {
 
   useEffect(() => {
     const params$ = combineLatest([filtersSubject, pageSubject, sortingSubject]).pipe(
-      debounceTime(300),
-      distinctUntilChanged((prev, curr) => isEqual(prev, curr)),
-      map(([filters, currentPage, currentSorting]) => {
-        const requestParams = { ...filters, page: currentPage, size: PAGE_SIZE };
-        const [sort] = currentSorting;
-        if (sort) {
-          requestParams.sortBy = sort.id;
-          requestParams.sortDirection = sort.desc ? 'desc' : 'asc';
-        }
-        return requestParams;
-      })
+        debounceTime(300),
+        distinctUntilChanged((prev, curr) => isEqual(prev, curr)),
+        map(([filters, currentPage, currentSorting]) => {
+          const requestParams = { ...filters, page: currentPage, size: PAGE_SIZE };
+          const [sort] = currentSorting;
+          if (sort) {
+            requestParams.sortBy = sort.id;
+            requestParams.sortDirection = sort.desc ? 'desc' : 'asc';
+          }
+          return requestParams;
+        })
     );
 
     const updateTrigger$ = merge(
-      reloadSubject,
-      interval(POLLING_INTERVAL_MS)
+        reloadSubject,
+        interval(POLLING_INTERVAL_MS)
     ).pipe(startWith(0));
 
     const request$ = combineLatest([params$, updateTrigger$]).pipe(
-      map(([requestParams]) => requestParams),
-      switchMap((requestParams) => {
-        clearError();
-        return fetchAll(requestParams).catch((e) => {
-          if (e.response.status === 400) {
-            return null;
-          }
-          console.error('Ошибка загрузки студентов:', e);
-        });
-      })
+        map(([requestParams]) => requestParams),
+        switchMap((requestParams) => {
+          clearError();
+          return fetchAll(requestParams).catch((e) => {
+            if (e.response?.status === 400) {
+              return null;
+            }
+            console.error('Ошибка загрузки студентов:', e);
+          });
+        })
     );
 
     const subscription = request$.subscribe();
     return () => subscription.unsubscribe();
   }, [filtersSubject, pageSubject, sortingSubject, reloadSubject, fetchAll, clearError]);
 
-
   const handleFilterChange = useCallback((patch) => {
     setDraftFilters((prev) => {
       const nextDraft = { ...prev, ...patch };
       filtersSubject.next(buildFilters(nextDraft));
       pageSubject.next(0);
-      setPage(0); 
+      setPage(0);
       return nextDraft;
     });
   }, [filtersSubject, pageSubject]);
@@ -139,78 +142,95 @@ export default function StudentsPage() {
   }, [pageSubject]);
 
   const handleDelete = useCallback(
-    async (isu) => {
-      const ok = window.confirm('Вы уверены, что хотите удалить этого студента?');
-      if (!ok) return;
+      async (isu) => {
+        const ok = window.confirm('Вы уверены, что хотите удалить этого студента?');
+        if (!ok) return;
 
-      try {
-        await deleteStudent(isu);
-        reloadSubject.next(reloadSubject.value + 1);
-      } catch (e) {
-        console.error('Ошибка удаления студента:', e);
-      }
-    },
-    [deleteStudent, reloadSubject],
+        try {
+          await deleteStudent(isu);
+          reloadSubject.next(reloadSubject.value + 1);
+        } catch (e) {
+          console.error('Ошибка удаления студента:', e);
+        }
+      },
+      [deleteStudent, reloadSubject],
   );
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   return (
-    <>
-      <div className="page-head">
-        <h1>Студенты</h1>
-        <button type="button" onClick={() => navigate('/students/new')}>
-          + Добавить студента
-        </button>
-      </div>
+      <>
+        <div className="page-head">
+          <h1>Студенты</h1>
 
-      <StudentFilters
-        value={draftFilters}
-        onChange={handleFilterChange}
-        onApply={handleApplyFilters}
-        onReset={handleResetFilters}
-      />
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button type="button" onClick={() => navigate('/students/new')}>
+              + Добавить студента
+            </button>
 
-      {error && (
-        <p className="error">
-          {error.message || 'Произошла ошибка'}
-          <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
-            Закрыть
-          </button>
-        </p>
-      )}
+            <button
+                type="button"
+                className="btn-danger"
+                onClick={handleLogout}
+                disabled={isAuthInProgress}
+            >
+              {isAuthInProgress ? 'Выход...' : 'Выйти'}
+            </button>
+          </div>
+        </div>
 
-      <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
-        <StudentsTable
-          students={students}
-          sorting={sorting}
-          onSortingChange={handleSortingChange}
-          onDelete={handleDelete}
+        <StudentFilters
+            value={draftFilters}
+            onChange={handleFilterChange}
+            onApply={handleApplyFilters}
+            onReset={handleResetFilters}
         />
-        {!loading && !error && students.length === 0 && (
-          <div className="empty">Ничего не найдено</div>
+
+        {error && (
+            <p className="error">
+              {error.message || 'Произошла ошибка'}
+              <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
+                Закрыть
+              </button>
+            </p>
         )}
-      </div>
 
-      {loading && <p className="muted">Загрузка…</p>}
+        <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
+          <StudentsTable
+              students={students}
+              sorting={sorting}
+              onSortingChange={handleSortingChange}
+              onDelete={handleDelete}
+          />
+          {!loading && !error && students.length === 0 && (
+              <div className="empty">Ничего не найдено</div>
+          )}
+        </div>
 
-      <div className="pager">
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={loading || page === 0}
-          onClick={() => handlePageChange(Math.max(0, page - 1))}
-        >
-          ← Назад
-        </button>
-        <span className="muted">Страница {page + 1}</span>
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={loading || !hasNext}
-          onClick={() => handlePageChange(page + 1)}
-        >
-          Вперёд →
-        </button>
-      </div>
-    </>
+        {loading && <p className="muted">Загрузка…</p>}
+
+        <div className="pager">
+          <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || page === 0}
+              onClick={() => handlePageChange(Math.max(0, page - 1))}
+          >
+            ← Назад
+          </button>
+          <span className="muted">Страница {page + 1}</span>
+          <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || !hasNext}
+              onClick={() => handlePageChange(page + 1)}
+          >
+            Вперёд →
+          </button>
+        </div>
+      </>
   );
 }
