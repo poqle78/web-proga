@@ -1,8 +1,8 @@
-import { instance } from "./api.config.js";
+import {instance} from "./api.config.js";
 
 const StudentsService = {
-    getAll(filters) {
-        return instance.get("/students", filters).then(response => response.data);
+    getAll(filters, signal) {
+        return instance.get("/students", {params: filters, signal}).then(response => response.data);
     },
 
     add(student) {
@@ -10,11 +10,11 @@ const StudentsService = {
     },
 
     put(isu, student) {
-        return instance.put(`/students/${isu}`, student).then(response => response.data);;
+        return instance.put(`/students/${isu}`, student).then(response => response.data);
     },
 
     patch(isu, student) {
-        return instance.patch(`/students/${isu}`, student).then(response => response.data);;
+        return instance.patch(`/students/${isu}`, student).then(response => response.data);
     },
 
     get(isu) {

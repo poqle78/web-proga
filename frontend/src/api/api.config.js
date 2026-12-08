@@ -1,38 +1,47 @@
 import axios from "axios";
 
 export const instance = axios.create({
-  withCredentials: true,
-  baseURL: import.meta.env.VITE_API_URL || "/api"
+    withCredentials: true,
+    baseURL: import.meta.env.VITE_API_URL || "/api"
 });
 
+const AUTH_URLS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
+
+let refreshPromise = null;
+
+const refreshSession = () => {
+    if (!refreshPromise) {
+        refreshPromise = instance.post("/auth/refresh").finally(() => {
+            refreshPromise = null;
+        });
+    }
+    return refreshPromise;
+};
 
 instance.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-  async (error) => {
-    const originalRequest = error.config;
-   if (
-      error.response &&
-      error.response.status === 401 && 
-      originalRequest &&
-      !originalRequest._isRetry
-    ) {
-      originalRequest._isRetry = true;
-      try {
-        const response = await instance.post("/auth/refresh");
-        
-        if (response.status === 401) {
-          throw new Error("Не удалось обновить токен"); 
+    (response) => response,
+    async (error) => {
+        const originalRequest = error.config;
+        const isAuthRequest = AUTH_URLS.some((url) => originalRequest?.url?.includes(url));
+
+        if (
+            error.response?.status === 401 &&
+            originalRequest &&
+            !originalRequest._isRetry &&
+            !isAuthRequest
+        ) {
+            originalRequest._isRetry = true;
+            try {
+                await refreshSession();
+                return instance.request(originalRequest);
+            } catch (refreshError) {
+                if (window.location.pathname !== "/login") {
+                    window.location.href = "/login";
+                }
+                return Promise.reject(refreshError);
+            }
         }
-        return instance.request(originalRequest);
-      } catch (refreshError) {
-        console.error("AUTH ERROR: Не удалось обновить токен", refreshError);
-        window.location.href = "/login";
-        return Promise.reject(refreshError);
-      }
+
+        return Promise.reject(error);
     }
-    
-    return Promise.reject(error);
-  }
 );
