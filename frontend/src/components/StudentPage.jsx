@@ -88,16 +88,17 @@ export default function StudentsPage() {
     ).pipe(startWith(0));
 
     const request$ = combineLatest([params$, updateTrigger$]).pipe(
-        map(([requestParams]) => requestParams),
-        switchMap((requestParams) => {
-          clearError();
-          return fetchAll(requestParams).catch((e) => {
-            if (e.response?.status === 400) {
-              return null;
-            }
+      map(([requestParams]) => requestParams),
+      switchMap((requestParams) => {
+        clearError();
+        return fetchAll(requestParams).catch((e) => {
+          if (e.response.status === 400) {
+            return null;
+          } else {
             console.error('Ошибка загрузки студентов:', e);
-          });
-        })
+          }
+        });
+      })
     );
 
     const subscription = request$.subscribe();

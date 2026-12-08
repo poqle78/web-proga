@@ -54,7 +54,7 @@ public class RefreshTokenRepository {
                            set t.revokedAt = :now
                          where t.tokenHash = :token and t.revokedAt is null""")
                 .setParameter("now", Instant.now())
-                .setParameter("token", refreshToken)
+                .setParameter("token", refreshToken.getTokenHash())
                 .executeUpdate();
     }
 }
