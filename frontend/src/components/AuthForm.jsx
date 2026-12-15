@@ -16,11 +16,15 @@ export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
     const isLoading = useAuthStore((s) => s.isAuthInProgress);
     const storeError = useAuthStore((s) => s.error);
     const isAuth = useAuthStore((s) => s.isAuth);
-    const user = useAuthStore((s) => s.user);   // ← добавили
+    const user = useAuthStore((s) => s.user);
 
     const location = useLocation();
     const from = location.state?.from?.pathname ?? '/';
     const navigate = useNavigate();
+
+    const handleBack = async (e) => {
+        navigate('/')
+    }
 
     if (isViewMode) {
         if (!isAuth) {
@@ -31,15 +35,17 @@ export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
             <div className="card auth-card">
                 <h2>Профиль</h2>
                 <div className="profile-info">
-                    <p><strong>Имя:</strong> {user?.name ?? user?.username ?? '—'}</p>
+                    {<p><strong>ID:</strong> {user.id}</p>}
+                    <p><strong>Логин:</strong> {user?.username ?? '—'}</p>
                     <p><strong>Email:</strong> {user?.email ?? '—'}</p>
-                    <p><strong>Логин:</strong> {user?.login ?? user?.loginName ?? '—'}</p>
-                    {user?.role && <p><strong>Роль:</strong> {user.role}</p>}
-                    {user?.id !== undefined && <p><strong>ID:</strong> {user.id}</p>}
-                    {user?.created_at && (
-                        <p><strong>Дата регистрации:</strong> {user.created_at}</p>
-                    )}
+                    {user?.roles && <p><strong>Роли:</strong> {user.roles}</p>}
                 </div>
+                <button
+                    type="button"
+                    className="btn-back"
+                    onClick={handleBack}
+                > Назад
+                </button>
             </div>
         );
     }
@@ -75,8 +81,6 @@ export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
         } else {
             await register(name, email, password);
         }
-        // Убрали return <Navigate> из async-функции — это был баг,
-        // редирект делает рендер ниже (isAuth → Navigate).
     };
 
     const switchMode = (newMode) => {

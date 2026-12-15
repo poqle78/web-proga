@@ -15,6 +15,10 @@ const AuthService = {
 
     logout() {
         return instance.post("/auth/logout")
+    },
+
+    me() {
+        return instance.get('/auth/me').then(response => response.data);
     }
 };
 

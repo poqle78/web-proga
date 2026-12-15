@@ -16,18 +16,31 @@ function errorMessage(err, fallback) {
 }
 
 const useAuthStore = create((set, get) => ({
-    isAuth: false, isAuthInProgress: false, isInitialized: false, error: null,
+    isAuth: false, isAuthInProgress: false, isInitialized: false, error: null, user: null,
 
     clearError() {
         set({error: null});
     },
 
+    async me() {
+        if (!get().isAuth) return;
+        set({user: null});
+        try {
+            const user = await AuthService.me();
+            set({user: user})
+        } catch (err) {
+            console.log(err);
+            set({error: errorMessage(err, 'Не удалось получить пользователя')});
+        }
+    },
+
     async register(username, email, password) {
-        set({isAuthInProgress: true, error: null});
+        set({isAuthInProgress: true, error: null, user: null});
         try {
             await AuthService.register(username, email, password);
             await AuthService.login(email, password);
             set({isAuth: true});
+            await get().me();
         } catch (err) {
             console.log(err);
             set({error: errorMessage(err, 'Не удалось зарегистрироваться')});
@@ -37,10 +50,11 @@ const useAuthStore = create((set, get) => ({
     },
 
     async login(login, password) {
-        set({isAuthInProgress: true, error: null});
+        set({isAuthInProgress: true, error: null, user: null});
         try {
             await AuthService.login(login, password);
             set({isAuth: true});
+            await get().me();
         } catch (err) {
             console.log(err);
             set({error: errorMessage(err, 'Не удалось войти')});
@@ -56,6 +70,7 @@ const useAuthStore = create((set, get) => ({
         try {
             await AuthService.refreshToken();
             set({isAuth: true});
+            await get().me();
         } catch {
             set({isAuth: false});
         } finally {
@@ -67,7 +82,7 @@ const useAuthStore = create((set, get) => ({
         set({isAuthInProgress: true, error: null});
         try {
             await AuthService.logout();
-            set({isAuth: false});
+            set({isAuth: false, user: null});
         } catch (err) {
             console.log(err);
             set({error: errorMessage(err, 'Не удалось выйти')});
