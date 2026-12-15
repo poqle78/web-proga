@@ -1,15 +1,22 @@
-import {useState, useEffect} from 'react';
-import {useParams, useNavigate, useLocation} from 'react-router-dom';
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useRouter, usePathname} from 'next/navigation';
 import useStudentsStore from '../store/studentsStore.js';
 
-export default function StudentForm() {
-    const {isu} = useParams();
-    const navigate = useNavigate();
-    const location = useLocation();
+export default function StudentForm({ initialStudent = null }) {
+    const { id: isu } = useParams();
+    const router = useRouter();
+    const pathname = usePathname();
+
+    const navigate = useCallback(
+        (path) => router.push(path),
+        [router]
+    );
 
     const isNewMode = !isu;
-    const isViewMode = isu && !location.pathname.includes('/edit');
-    const isEditMode = isu && location.pathname.includes('/edit');
+    const isViewMode = Boolean(isu) && !pathname.endsWith('/edit');
+    const isEditMode = pathname.endsWith('/edit');
 
     const addStudent = useStudentsStore((s) => s.add);
     const updateStudent = useStudentsStore((s) => s.update);
@@ -27,12 +34,30 @@ export default function StudentForm() {
     const [error, setError] = useState(null);
 
     useEffect(() => {
+        if (initialStudent) {
+            const student = initialStudent;
+
+            setFormData({
+                name: student.name || '',
+                group: student.group || '',
+                isu: student.isu || '',
+                dormitory: student.dormitory || '',
+                room: student.room || '',
+                check_in: student.check_in || '',
+                is_foreigner: student.is_foreigner || false,
+                notes: student.notes || ''
+            });
+
+            setIsFetching(false);
+            return;
+        }
+
         if (isu) {
             fetchOne(isu)
-                .catch(() => setError("Не удалось загрузить данные."))
+                .catch(() => setError('Не удалось загрузить данные.'))
                 .finally(() => setIsFetching(false));
         }
-    }, [isu, fetchOne]);
+    }, [isu, fetchOne, initialStudent]);
 
     useEffect(() => {
         if (isu && studentFromStore && studentFromStore.isu.toString() === isu) {

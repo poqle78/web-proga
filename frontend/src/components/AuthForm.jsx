@@ -1,6 +1,8 @@
-import {Navigate, useLocation, useNavigate} from 'react-router-dom';
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import useAuthStore from '../store/authStore.js';
-import {useState} from "react";
 
 export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
     const [mode, setMode] = useState(auth_mode);
@@ -18,17 +20,40 @@ export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
     const isAuth = useAuthStore((s) => s.isAuth);
     const user = useAuthStore((s) => s.user);
 
-    const location = useLocation();
-    const from = location.state?.from?.pathname ?? '/';
-    const navigate = useNavigate();
+    const router = useRouter();
+    const searchParams = useSearchParams();
+
+    const from = searchParams.get('from') || '/';
+
+    const isInitialized = useAuthStore(
+        state => state.isInitialized
+    );
+
+    const checkAuth = useAuthStore(
+        state => state.checkAuth
+    );
+
+    useEffect(() => {
+        checkAuth();
+    }, [checkAuth]);
+
+    useEffect(() => {
+        if (!isInitialized) return;
+
+        if (isViewMode && !isAuth) {
+            router.replace('/login');
+        } else if (isAuth && !isViewMode) {
+            router.replace(from);
+        }
+    }, [isInitialized, isAuth, isViewMode, from, router]);
 
     const handleBack = async (e) => {
-        navigate('/')
+        router.push('/')
     }
 
     if (isViewMode) {
-        if (!isAuth) {
-            return <Navigate to="/login" replace />;
+        if (!isInitialized || !isAuth) {
+            return null;
         }
 
         return (
@@ -87,11 +112,11 @@ export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
         setMode(newMode);
         setLocalError(null);
         clearError();
-        navigate('/' + newMode, {replace: true});
+        router.replace('/' + newMode);
     };
 
-    if (isAuth) {
-        return <Navigate to={from} replace />;
+    if (!isInitialized || isAuth) {
+        return null;
     }
 
     return (

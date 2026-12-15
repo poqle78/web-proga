@@ -1,5 +1,7 @@
+'use client';
+
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import useStudentsStore from '../store/studentsStore.js';
 import useAuthStore from '../store/authStore';
 import { StudentFilters } from './StudentFilters';
@@ -43,8 +45,13 @@ function isEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export default function StudentsPage() {
-  const navigate = useNavigate();
+export default function StudentsPage({ initialData }) {
+  const router = useRouter();
+
+  const navigate = useCallback(
+      (path) => router.push(path),
+      [router]
+  );
 
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
@@ -58,6 +65,7 @@ export default function StudentsPage() {
   const fetchAll = useStudentsStore((s) => s.fetchAll);
   const deleteStudent = useStudentsStore((s) => s.remove);
   const clearError = useStudentsStore((s) => s.clearError);
+  const hasLoaded = useStudentsStore((s) => s.hasLoaded);
 
   const logout = useAuthStore((s) => s.logout);
   const isAuthInProgress = useAuthStore((s) => s.isAuthInProgress);
@@ -197,8 +205,8 @@ export default function StudentsPage() {
 
   const handleProfile = async () => {
   await navigate('/profile');
-};
 
+};
   return (
       <>
         <div className="page-head">
@@ -238,7 +246,11 @@ export default function StudentsPage() {
 
         <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
           <StudentsTable
-              students={students}
+              students={
+                hasLoaded
+                    ? students
+                    : initialData?.items ?? students
+              }
               sorting={sorting}
               onSortingChange={handleSortingChange}
               onDelete={handleDelete}

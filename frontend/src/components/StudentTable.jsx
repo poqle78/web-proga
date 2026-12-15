@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+'use client';
+
+import { useMemo, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
     rowSortingFeature,
     tableFeatures,
@@ -17,7 +19,12 @@ function formatDate(raw) {
 }
 
 export function StudentsTable({ students, sorting, onSortingChange, onDelete }) {
-    const navigate = useNavigate();
+    const router = useRouter();
+
+    const navigate = useCallback(
+        (path) => router.push(path),
+        [router]
+    );
 
     const columns = useMemo(
         () => [

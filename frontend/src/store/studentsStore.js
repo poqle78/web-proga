@@ -8,6 +8,7 @@ const EMPTY_LIST = {
     totalElements: 0,
     totalPages: 0,
     hasNext: false,
+    hasLoaded: false,
 };
 
 let fetchAllSeq = 0;
@@ -34,6 +35,7 @@ const useStudentsStore = create((set, get) => ({
                     totalElements: data.totalElements ?? 0,
                     totalPages: data.totalPages ?? 0,
                     hasNext: Boolean(data.hasNext),
+                    hasLoaded: true,
                 });
             }
             return data;

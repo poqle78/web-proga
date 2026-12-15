@@ -1,28 +1,37 @@
-import {instance} from "./api.config.js";
+
+import { instance } from './api.config.js';
 
 const StudentsService = {
-    getAll(filters, signal) {
-        return instance.query("/students", {...filters, signal}).then(response => response.data);
+    getAll(filters = {}, signal) {
+        return instance.get('/students', {
+            params: filters,
+            signal
+        }).then(response => response.data);
     },
 
     add(student) {
-        return instance.post("/students", student).then(response => response.data);
+        return instance.post('/students', student)
+            .then(response => response.data);
     },
 
     put(isu, student) {
-        return instance.put(`/students/${isu}`, student).then(response => response.data);
+        return instance.put(`/students/${isu}`, student)
+            .then(response => response.data);
     },
 
     patch(isu, student) {
-        return instance.patch(`/students/${isu}`, student).then(response => response.data);
+        return instance.patch(`/students/${isu}`, student)
+            .then(response => response.data);
     },
 
     get(isu) {
-        return instance.get(`/students/${isu}`).then(response => response.data);
+        return instance.get(`/students/${isu}`)
+            .then(response => response.data);
     },
 
     remove(isu) {
-        return instance.delete(`/students/${isu}`).then(response => response.data);
+        return instance.delete(`/students/${isu}`)
+            .then(response => response.data);
     }
 };
 

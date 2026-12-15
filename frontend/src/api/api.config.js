@@ -1,29 +1,41 @@
-import axios from "axios";
+
+import axios from 'axios';
 
 export const instance = axios.create({
-    withCredentials: true,
-    baseURL: import.meta.env.VITE_API_URL || "/api"
+    baseURL: '/api',
+    withCredentials: true
 });
 
-const AUTH_URLS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
+const AUTH_URLS = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+    '/auth/logout'
+];
 
 let refreshPromise = null;
-let isRedirectingToLogin = false; // Защита от множественных редиректов
+let isRedirectingToLogin = false;
 
 const refreshSession = () => {
     if (!refreshPromise) {
-        refreshPromise = instance.post("/auth/refresh").finally(() => {
-            refreshPromise = null;
-        });
+        refreshPromise = instance.post('/auth/refresh')
+            .finally(() => {
+                refreshPromise = null;
+            });
     }
+
     return refreshPromise;
 };
 
 instance.interceptors.response.use(
-    (response) => response,
-    async (error) => {
+    response => response,
+
+    async error => {
         const originalRequest = error.config;
-        const isAuthRequest = AUTH_URLS.some((url) => originalRequest?.url?.includes(url));
+
+        const isAuthRequest = AUTH_URLS.some(url =>
+            originalRequest?.url?.includes(url)
+        );
 
         if (
             error.response?.status === 401 &&
@@ -32,15 +44,22 @@ instance.interceptors.response.use(
             !isAuthRequest
         ) {
             originalRequest._isRetry = true;
+
             try {
                 await refreshSession();
                 return instance.request(originalRequest);
             } catch (refreshError) {
-
-                if (!isRedirectingToLogin && window.location.pathname !== "/login") {
+                if (
+                    typeof window !== 'undefined' &&
+                    !isRedirectingToLogin
+                ) {
                     isRedirectingToLogin = true;
-                    window.dispatchEvent(new CustomEvent('auth:logout'));
+                    window.dispatchEvent(
+                        new CustomEvent('auth:logout')
+                    );
+                    window.location.assign('/login');
                 }
+
                 return Promise.reject(refreshError);
             }
         }

@@ -60,10 +60,10 @@ services:
     depends_on:
       - backend
     environment:
-      - VITE_API_URL=/api
+      - API_INTERNAL_URL=http://backend:9080/api
     labels:
       - traefik.enable=true
-      - traefik.http.services.frontend.loadbalancer.server.port=80
+      - traefik.http.services.frontend.loadbalancer.server.port=3000
       - traefik.http.routers.frontend-http.rule=Host(`${DOMAIN:-localhost}`)
       - traefik.http.routers.frontend-http.entrypoints=http
     networks:
