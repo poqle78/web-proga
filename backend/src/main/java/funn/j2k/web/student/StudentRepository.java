@@ -62,7 +62,7 @@ public class StudentRepository {
         List<Predicate> p = new ArrayList<>();
         if (r.isu() != null) p.add(cb.equal(s.get("isu"), r.isu()));
         if (r.name() != null) p.add(cb.like(cb.lower(s.get("name")), "%" + r.name().toLowerCase(Locale.ROOT) + "%"));
-        if (r.group() != null) p.add(cb.equal(s.get("group"), r.group()));
+        if (r.group() != null) p.add(cb.like(s.get("group"), "%" + r.group() + "%"));
         if (r.dormitory() != null) p.add(cb.equal(s.get("dormitory"), r.dormitory()));
         if (r.room() != null) p.add(cb.equal(s.get("room"), r.room()));
         if (r.checkIn() != null) p.add(cb.equal(s.get("check_in"), r.checkIn()));

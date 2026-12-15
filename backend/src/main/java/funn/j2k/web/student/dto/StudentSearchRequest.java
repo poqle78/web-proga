@@ -7,11 +7,11 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
 public record StudentSearchRequest (
-        @Min(100000) @Max(999999) Integer isu,
-        @Size(min=2) String name,
-        @Pattern(regexp="[A-Z][1-9][1-4]\\d{2}") String group,
-        @Min(1) @Max(99) Integer dormitory,
-        @Min(1) @Max(9999) Integer room,
+        Integer isu,
+        String name,
+        String group,
+        Integer dormitory,
+        Integer room,
         @JsonbDateFormat("yyyy-MM-dd") @JsonbProperty("check_in") @PastOrPresent LocalDate checkIn,
         @JsonbProperty("is_foreigner") Boolean isForeigner,
         String notes,
