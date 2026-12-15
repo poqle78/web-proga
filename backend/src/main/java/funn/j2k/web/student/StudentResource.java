@@ -1,6 +1,7 @@
 package funn.j2k.web.student;
 
 import funn.j2k.web.student.dto.*;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
@@ -29,18 +30,21 @@ public class StudentResource {
     private StudentService service;
 
     @GET
+    @PermitAll
     public PageResponse<StudentResponse> list() {
         logger.info("GET /students");
         return service.search(new StudentSearchRequest(null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
     @QUERY
+    @PermitAll
     public PageResponse<StudentResponse> search(@Valid StudentSearchRequest req) {
         logger.info("QUERY /students");
         return service.search(req == null ? new StudentSearchRequest(null, null, null, null, null, null, null, null, null, null, null, null) : req);
     }
 
     @GET
+    @PermitAll
     @Path("{isu}")
     public StudentResponse get(@PathParam("isu") Integer isu) {
         logger.info("GET /students/" + isu);

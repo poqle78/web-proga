@@ -4,8 +4,8 @@ import useStudentsStore from '../store/studentsStore.js';
 import useAuthStore from '../store/authStore';
 import { StudentFilters } from './StudentFilters';
 import { StudentsTable } from './StudentTable';
-import { BehaviorSubject, combineLatest, interval, merge } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap, map, startWith } from 'rxjs/operators';
+import { BehaviorSubject, combineLatest, interval, merge, EMPTY, Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged, switchMap, map, startWith, takeUntil } from 'rxjs/operators';
 
 const PAGE_SIZE = 15;
 const POLLING_INTERVAL_MS = 10000;
@@ -67,6 +67,22 @@ export default function StudentsPage() {
   const pageSubject = useRef(new BehaviorSubject(0)).current;
   const sortingSubject = useRef(new BehaviorSubject([])).current;
   const reloadSubject = useRef(new BehaviorSubject(0)).current;
+  const stopSubject = useRef(new Subject()).current;
+  const isNavigatingRef = useRef(false);
+
+
+  useEffect(() => {
+    const handleAuthLogout = async () => {
+      if (!isNavigatingRef.current) {
+        isNavigatingRef.current = true;
+        stopSubject.next('auth-logout');
+        await navigate('/login');
+      }
+    };
+
+    window.addEventListener('auth:logout', handleAuthLogout);
+    return () => window.removeEventListener('auth:logout', handleAuthLogout);
+  }, [navigate, stopSubject]);
 
   useEffect(() => {
     const params$ = combineLatest([filtersSubject, pageSubject, sortingSubject]).pipe(
@@ -85,24 +101,42 @@ export default function StudentsPage() {
     const updateTrigger$ = merge(
         reloadSubject,
         interval(POLLING_INTERVAL_MS)
-    ).pipe(startWith(0));
+    ).pipe(
+        startWith(0),
+        takeUntil(stopSubject)
+    );
 
     const request$ = combineLatest([params$, updateTrigger$]).pipe(
       debounceTime(300),
       map(([requestParams]) => requestParams),
       switchMap((requestParams) => {
+        if (isNavigatingRef.current) {
+          return EMPTY;
+        }
+        
         clearError();
         return fetchAll(requestParams).catch(async (e) => {
-          if (!(await checkAuth())) {
-            await navigate('/login');
+          if (e.response?.status === 401) {
+            if (!isNavigatingRef.current) {
+              const isAuthenticated = await checkAuth();
+              if (!isAuthenticated) {
+                isNavigatingRef.current = true;
+                stopSubject.next('auth-failure');
+                await navigate('/login');
+              }
+            }
           }
         });
-      })
+      }),
+      takeUntil(stopSubject)
     );
 
     const subscription = request$.subscribe();
-    return () => subscription.unsubscribe();
-  }, [filtersSubject, pageSubject, sortingSubject, reloadSubject, fetchAll, clearError]);
+    return () => {
+      subscription.unsubscribe();
+      stopSubject.next('cleanup');
+    };
+  }, [filtersSubject, pageSubject, sortingSubject, reloadSubject, stopSubject, fetchAll, clearError, checkAuth, navigate]);
 
   const handleFilterChange = useCallback((patch) => {
     setDraftFilters((prev) => {
@@ -162,11 +196,8 @@ export default function StudentsPage() {
   };
 
   const handleProfile = async () => {
-    if (await checkAuth) {
-      await navigate('/profile');
-    }
-  };
-
+  await navigate('/profile');
+};
 
   return (
       <>
@@ -204,15 +235,6 @@ export default function StudentsPage() {
             onApply={handleApplyFilters}
             onReset={handleResetFilters}
         />
-
-        {/* {error && (
-            <p className="error">
-              {error.message || 'Произошла ошибка'}
-              <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
-                Закрыть
-              </button>
-            </p>
-        )} */}
 
         <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
           <StudentsTable

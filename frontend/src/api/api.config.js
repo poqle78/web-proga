@@ -8,6 +8,7 @@ export const instance = axios.create({
 const AUTH_URLS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 
 let refreshPromise = null;
+let isRedirectingToLogin = false; // Защита от множественных редиректов
 
 const refreshSession = () => {
     if (!refreshPromise) {
@@ -35,8 +36,10 @@ instance.interceptors.response.use(
                 await refreshSession();
                 return instance.request(originalRequest);
             } catch (refreshError) {
-                if (window.location.pathname !== "/login") {
-                    window.location.href = "/login";
+
+                if (!isRedirectingToLogin && window.location.pathname !== "/login") {
+                    isRedirectingToLogin = true;
+                    window.dispatchEvent(new CustomEvent('auth:logout'));
                 }
                 return Promise.reject(refreshError);
             }
