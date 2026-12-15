@@ -196,11 +196,8 @@ export default function StudentsPage() {
   };
 
   const handleProfile = async () => {
-    const isAuthenticated = await checkAuth();
-    if (isAuthenticated) {
-      await navigate('/profile');
-    }
-  };
+  await navigate('/profile');
+};
 
   return (
       <>
