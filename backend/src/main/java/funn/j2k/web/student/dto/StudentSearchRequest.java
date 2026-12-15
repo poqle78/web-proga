@@ -15,7 +15,7 @@ public record StudentSearchRequest (
         @JsonbDateFormat("yyyy-MM-dd") @JsonbProperty("check_in") @PastOrPresent LocalDate checkIn,
         @JsonbProperty("is_foreigner") Boolean isForeigner,
         String notes,
-        @Pattern(regexp="isu|name|group|dormitory|room|checkIn") String sortBy,
+        @Pattern(regexp="isu|name|group|dormitory|room|is_foreigner|check_in") String sortBy,
         @Pattern(regexp="asc|desc") String sortDirection,
         @Min(0) @Max(100_000) Integer page,
         @Min(1) @Max(100) Integer size
