@@ -61,6 +61,7 @@ export default function StudentsPage() {
 
   const logout = useAuthStore((s) => s.logout);
   const isAuthInProgress = useAuthStore((s) => s.isAuthInProgress);
+  const checkAuth = useAuthStore((s) => s.checkAuth);
 
   const filtersSubject = useRef(new BehaviorSubject({})).current;
   const pageSubject = useRef(new BehaviorSubject(0)).current;
@@ -69,7 +70,6 @@ export default function StudentsPage() {
 
   useEffect(() => {
     const params$ = combineLatest([filtersSubject, pageSubject, sortingSubject]).pipe(
-        debounceTime(300),
         distinctUntilChanged((prev, curr) => isEqual(prev, curr)),
         map(([filters, currentPage, currentSorting]) => {
           const requestParams = { ...filters, page: currentPage, size: PAGE_SIZE };
@@ -88,14 +88,13 @@ export default function StudentsPage() {
     ).pipe(startWith(0));
 
     const request$ = combineLatest([params$, updateTrigger$]).pipe(
+      debounceTime(300),
       map(([requestParams]) => requestParams),
       switchMap((requestParams) => {
         clearError();
-        return fetchAll(requestParams).catch((e) => {
-          if (e.response.status === 400) {
-            return null;
-          } else {
-            console.error('Ошибка загрузки студентов:', e);
+        return fetchAll(requestParams).catch(async (e) => {
+          if (!(await checkAuth())) {
+            await navigate('/login');
           }
         });
       })
@@ -162,6 +161,13 @@ export default function StudentsPage() {
     navigate('/login');
   };
 
+  const handleProfile = async () => {
+    if (await checkAuth) {
+      await navigate('/profile');
+    }
+  };
+
+
   return (
       <>
         <div className="page-head">
@@ -170,6 +176,15 @@ export default function StudentsPage() {
           <div style={{ display: 'flex', gap: '10px' }}>
             <button type="button" onClick={() => navigate('/students/new')}>
               + Добавить студента
+            </button>
+
+            <button
+                type="button"
+                className="btn-profile"
+                onClick={handleProfile}
+                disabled={isAuthInProgress}
+            >
+              {isAuthInProgress ? 'Загружаю профиль...' : 'Профиль'}
             </button>
 
             <button
@@ -190,14 +205,14 @@ export default function StudentsPage() {
             onReset={handleResetFilters}
         />
 
-        {error && (
+        {/* {error && (
             <p className="error">
               {error.message || 'Произошла ошибка'}
               <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
                 Закрыть
               </button>
             </p>
-        )}
+        )} */}
 
         <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
           <StudentsTable

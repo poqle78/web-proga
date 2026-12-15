@@ -14,6 +14,8 @@ export default function MyApp() {
         <BrowserRouter>
             <Routes>
                 <Route path="/login" element={<AuthForm />} />
+                <Route path="/register" element={<AuthForm auth_mode='register'/>} />
+                <Route path="/profile" element={<AuthForm isViewMode />} />
                 <Route path="/" element={<StudentsPage />} />
                 <Route path="/students/new" element={<StudentForm />} />
                 <Route path="/students/:isu/edit" element={<StudentForm />} />

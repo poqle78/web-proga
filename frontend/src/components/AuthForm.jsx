@@ -1,9 +1,9 @@
-import {Navigate, useLocation} from 'react-router-dom';
+import {Navigate, useLocation, useNavigate} from 'react-router-dom';
 import useAuthStore from '../store/authStore.js';
 import {useState} from "react";
 
-export default function AuthForm() {
-    const [mode, setMode] = useState('login');
+export default function AuthForm({auth_mode = 'login', isViewMode = false}) {
+    const [mode, setMode] = useState(auth_mode);
     const [loginName, setLoginName] = useState('');
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -16,9 +16,33 @@ export default function AuthForm() {
     const isLoading = useAuthStore((s) => s.isAuthInProgress);
     const storeError = useAuthStore((s) => s.error);
     const isAuth = useAuthStore((s) => s.isAuth);
+    const user = useAuthStore((s) => s.user);   // ← добавили
 
     const location = useLocation();
     const from = location.state?.from?.pathname ?? '/';
+    const navigate = useNavigate();
+
+    if (isViewMode) {
+        if (!isAuth) {
+            return <Navigate to="/login" replace />;
+        }
+
+        return (
+            <div className="card auth-card">
+                <h2>Профиль</h2>
+                <div className="profile-info">
+                    <p><strong>Имя:</strong> {user?.name ?? user?.username ?? '—'}</p>
+                    <p><strong>Email:</strong> {user?.email ?? '—'}</p>
+                    <p><strong>Логин:</strong> {user?.login ?? user?.loginName ?? '—'}</p>
+                    {user?.role && <p><strong>Роль:</strong> {user.role}</p>}
+                    {user?.id !== undefined && <p><strong>ID:</strong> {user.id}</p>}
+                    {user?.created_at && (
+                        <p><strong>Дата регистрации:</strong> {user.created_at}</p>
+                    )}
+                </div>
+            </div>
+        );
+    }
 
     const isLogin = mode === 'login';
 
@@ -51,16 +75,19 @@ export default function AuthForm() {
         } else {
             await register(name, email, password);
         }
+        // Убрали return <Navigate> из async-функции — это был баг,
+        // редирект делает рендер ниже (isAuth → Navigate).
     };
 
     const switchMode = (newMode) => {
         setMode(newMode);
         setLocalError(null);
         clearError();
+        navigate('/' + newMode, {replace: true});
     };
 
     if (isAuth) {
-        return <Navigate to={from} replace/>;
+        return <Navigate to={from} replace />;
     }
 
     return (
@@ -117,7 +144,6 @@ export default function AuthForm() {
                         />
                     </div>
                 )}
-
                 <div>
                     <input
                         type="password"
@@ -126,7 +152,6 @@ export default function AuthForm() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </div>
-
                 <button type="submit" disabled={isLoading}>
                     {isLoading ? 'Загрузка...' : isLogin ? 'Войти' : 'Зарегистрироваться'}
                 </button>
