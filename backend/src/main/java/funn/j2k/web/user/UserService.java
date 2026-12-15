@@ -1,5 +1,6 @@
 package funn.j2k.web.user;
 
+import funn.j2k.web.exception.AuthenticationException;
 import funn.j2k.web.exception.ConflictException;
 import funn.j2k.web.user.dto.CreateUserRequest;
 import funn.j2k.web.user.dto.UserResponse;
@@ -43,6 +44,18 @@ public class UserService {
         logger.log(Level.INFO, "User registered: username={0}", username);
 
         return mapper.toResponse(u);
+    }
+
+    public UserResponse getByUsername(String username) {
+        User user = repo
+                .findByUsername(username)
+                .orElseThrow(() ->
+                        new AuthenticationException(
+                                "Authentication required"
+                        )
+                );
+
+        return mapper.toResponse(user);
     }
 
     public UserResponse createAdminIfNotExists(String username, String email, String rawPassword) {

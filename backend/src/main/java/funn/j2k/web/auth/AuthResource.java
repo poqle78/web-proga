@@ -10,9 +10,7 @@ import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.NewCookie;
-import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.*;
 
 @Path("/auth")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -72,6 +70,19 @@ public class AuthResource {
                         clearCookie(ACCESS_COOKIE),
                         clearCookie(REFRESH_COOKIE)
                 )
+                .build();
+    }
+
+    @GET
+    @Path("/me")
+    public Response me(
+            @Context SecurityContext securityContext
+    ) {
+        String username =
+                securityContext.getUserPrincipal().getName();
+
+        return Response
+                .ok(userService.getByUsername(username))
                 .build();
     }
 
