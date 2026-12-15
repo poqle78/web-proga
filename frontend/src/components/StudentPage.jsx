@@ -239,15 +239,6 @@ export default function StudentsPage() {
             onReset={handleResetFilters}
         />
 
-        {/* {error && (
-            <p className="error">
-              {error.response?.data?.message || error.message || 'Произошла ошибка'}
-              <button type="button" onClick={clearError} style={{ marginLeft: '10px' }}>
-                Закрыть
-              </button>
-            </p>
-        )} */}
-
         <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
           <StudentsTable
               students={students}
