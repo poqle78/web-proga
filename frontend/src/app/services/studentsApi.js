@@ -4,8 +4,10 @@ import { instance } from './api.config.js';
 const StudentsService = {
     /** @returns {Promise<import('../models/student').StudentPage>} */
     getAll(filters = {}, signal) {
-        return instance.get('/students', {
-            params: filters,
+        return instance.request({
+            method: 'QUERY',
+            url: '/students',
+            data: filters,
             signal
         }).then(response => response.data);
     },

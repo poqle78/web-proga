@@ -20,4 +20,4 @@
  * @property {boolean} hasNext
  */
 
-export {};
+export const STUDENTS_PAGE_SIZE = 15;

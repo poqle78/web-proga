@@ -5,7 +5,15 @@ const API_URL =
     process.env.API_INTERNAL_URL ||
     'http://localhost:9080/api';
 
-export async function serverGet(path) {
+export function serverGet(path) {
+    return serverRequest(path, 'GET');
+}
+
+export function serverQuery(path, filters) {
+    return serverRequest(path, 'QUERY', filters);
+}
+
+async function serverRequest(path, method, data) {
     const cookieStore = await cookies();
 
     const cookieHeader = cookieStore
@@ -13,11 +21,15 @@ export async function serverGet(path) {
         .map(cookie => `${cookie.name}=${cookie.value}`)
         .join('; ');
 
+    const headers = { Cookie: cookieHeader };
+    if (data !== undefined) {
+        headers['Content-Type'] = 'application/json';
+    }
+
     const response = await fetch(`${API_URL}${path}`, {
-        method: 'GET',
-        headers: {
-            Cookie: cookieHeader
-        },
+        method,
+        headers,
+        body: JSON.stringify(data),
         cache: 'no-store'
     });
 

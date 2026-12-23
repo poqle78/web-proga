@@ -1,5 +1,6 @@
 
-import { serverGet } from '@/server/services/serverApi';
+import { serverQuery } from '@/server/services/serverApi';
+import { STUDENTS_PAGE_SIZE } from '@/app/models/student';
 import StudentsPage from '@/app/components/StudentPage';
 import { redirect } from 'next/navigation';
 
@@ -9,9 +10,10 @@ export default async function HomePage() {
     let initialData = null;
 
     try {
-        initialData = await serverGet(
-            '/students?page=0&size=15'
-        );
+        initialData = await serverQuery('/students', {
+            page: 0,
+            size: STUDENTS_PAGE_SIZE
+        });
     } catch (error) {
         if (error.status === 401 || error.status === 403) {
             redirect('/login');

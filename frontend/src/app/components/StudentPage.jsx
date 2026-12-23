@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import useStudentsStore from '@/app/services/studentsStore.js';
 import useAuthStore from '@/app/services/authStore';
+import { STUDENTS_PAGE_SIZE } from '@/app/models/student';
 import { StudentFilters } from './StudentFilters';
 import { StudentsTable } from './StudentTable';
 import { BehaviorSubject, combineLatest, interval, merge, EMPTY, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, map, startWith, takeUntil } from 'rxjs/operators';
 
-const PAGE_SIZE = 15;
 const POLLING_INTERVAL_MS = 10000;
 
 const EMPTY_FILTERS = {
@@ -66,6 +66,8 @@ export default function StudentsPage({ initialData }) {
   const deleteStudent = useStudentsStore((s) => s.remove);
   const clearError = useStudentsStore((s) => s.clearError);
   const hasLoaded = useStudentsStore((s) => s.hasLoaded);
+  const visibleStudents = hasLoaded ? students : initialData?.items ?? students;
+  const canGoForward = hasLoaded ? hasNext : initialData?.hasNext ?? hasNext;
 
   const logout = useAuthStore((s) => s.logout);
   const isAuthInProgress = useAuthStore((s) => s.isAuthInProgress);
@@ -96,7 +98,7 @@ export default function StudentsPage({ initialData }) {
     const params$ = combineLatest([filtersSubject, pageSubject, sortingSubject]).pipe(
         distinctUntilChanged((prev, curr) => isEqual(prev, curr)),
         map(([filters, currentPage, currentSorting]) => {
-          const requestParams = { ...filters, page: currentPage, size: PAGE_SIZE };
+          const requestParams = { ...filters, page: currentPage, size: STUDENTS_PAGE_SIZE };
           const [sort] = currentSorting;
           if (sort) {
             requestParams.sortBy = sort.id;
@@ -169,7 +171,8 @@ export default function StudentsPage({ initialData }) {
   const handleApplyFilters = useCallback(() => {
     pageSubject.next(0);
     setPage(0);
-  }, [pageSubject]);
+    reloadSubject.next(reloadSubject.value + 1);
+  }, [pageSubject, reloadSubject]);
 
   const handleResetFilters = useCallback(() => {
     setDraftFilters(EMPTY_FILTERS);
@@ -246,16 +249,12 @@ export default function StudentsPage({ initialData }) {
 
         <div className="card table-wrap" style={{ opacity: loading ? 0.6 : 1 }}>
           <StudentsTable
-              students={
-                hasLoaded
-                    ? students
-                    : initialData?.items ?? students
-              }
+              students={visibleStudents}
               sorting={sorting}
               onSortingChange={handleSortingChange}
               onDelete={handleDelete}
           />
-          {!loading && !error && students.length === 0 && (
+          {!loading && !error && visibleStudents.length === 0 && (
               <div className="empty">Ничего не найдено</div>
           )}
         </div>
@@ -275,7 +274,7 @@ export default function StudentsPage({ initialData }) {
           <button
               type="button"
               className="btn-secondary"
-              disabled={loading || !hasNext}
+              disabled={loading || !canGoForward}
               onClick={() => handlePageChange(page + 1)}
           >
             Вперёд →
